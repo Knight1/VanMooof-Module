@@ -96,6 +96,17 @@ Possible causes:
 - Chip dead  
 - No voltage input  
 
+Firmware corruption can follow a dead module battery. On an X3 the module
+battery died, the module lost all power, and after a new cell went in it booted
+with Err 23 and no sounds. `ver` showed `BLEWare 0.0.00` and an all-zero
+`CMD_BLE_MAC`, `blereset` did nothing, and the ROM serial boot loader did not
+answer through `bledebug`. Reflashing the BLE chip fixed it.
+
+Quick check before you flash, with 12Vdc on the charging port: measure JTAG1
+pin 1 (VDDS) and pin 10 (RESET_N) against GND. About 3.3 V on both means the
+chip has power and is not held in reset, so the firmware is the likely problem.
+On the X3 above they read 3.27 V and 3.24 V.  
+
 This explains how to flash new firmware.  
 If your chip is dead, you need to solder a new one onto the PCB with a hot air station, change the secondary MAC and change the bleware to use it.
   
@@ -173,6 +184,60 @@ charging plug is to the left.
 | RESET | **10** |
 
 You only need to connect these 5 pins. GND can be any GND from the board.  
+
+##### SEGGER J-Link instead of the XDS110
+
+A SEGGER J-Link (tested with a J-Link PLUS) works too, and runs on macOS and
+Linux, so you don't need Windows or SmartRF Flash Programmer.
+Install the J-Link Software Pack (`brew install --cask segger-jlink` on macOS).
+
+| J-Link 20-pin | Signal | JTAG1 |
+| --- | --- | --- |
+| 1 | VTref | **1** |
+| 4 | GND | **2** |
+| 7 | TMS -> TMSC | **6** |
+| 9 | TCK -> TCKC | **7** |
+| 15 | RESET | **10** |
+
+The J-Link does not power the board, so keep 12Vdc on the charging port.
+
+```
+JLinkExe -device CC2642R1F -if cJTAG -JTAGConf -1,-1 -speed 1000 -autoconnect 1
+```
+
+Without `-JTAGConf -1,-1` JLinkExe quits silently. On connect it sees the
+locked chip and offers to unsecure it. That is a mass erase, the same as
+"Force Mass Erase" in step 3.
+
+At the `J-Link>` prompt, load the two images one at a time and check each:
+
+```
+loadbin bleware_2.4.01.bin 0x0
+verifybin bleware_2.4.01.bin 0x0
+loadbin bleboot_1.0.1.bin 0x56000
+verifybin bleboot_1.0.1.bin 0x56000
+r
+g
+q
+```
+
+A single command file doing `erase` and both `loadbin`s in one go failed for
+us. Loading them one after the other worked. The original bleboot locks the debug
+port again, so a later JTAG session needs another unsecure. After flashing, do a
+cold boot (remove all power): the first `ver` right after flashing still showed
+`BLEWare 0.0.00`.
+
+The mass erase also wipes the Find My data stored in the chip. After the
+reflash the BLE shell (`bledebug`) showed Find My as "not provisioned", even though the app
+connected and everything else worked.
+
+##### Things that went wrong here
+
+- JTAG1 pin 10 (RESET_N) tore off the PCB when the wires were desoldered. The chip
+  still runs on its internal pull-up, and `blereset` still worked afterwards.
+- A solder bridge between JTAG1 pin 1 (VDDS) and pin 2 (GND) left the module
+  completely dead after reassembly: no boot, the charger just clicked. Removing the
+  bridge fixed it. Check those pads before closing the module.
 
 3. Prepare to flash the chip
 
@@ -533,6 +598,12 @@ Only longterm solution is to replace the entire cable boom to the new version.
 SIM Card not detected.  
 
 Potential impact: Err 23 is shown on the Bike, with Ride Pro theft protection no longer active.  
+**Motor assist and shifting stop working.** On an X3 with the SIM card removed,
+the display, lights, app and speedometer all worked, but the motor gave no
+assist (motor current stayed at 0.1 A, even with boost pressed) and the gears
+did not shift while riding. Putting the original SIM card back cleared Err 54
+and both came back. So don't take the SIM out, even though the 2G network it
+used has been shut down.  
 Set condition: Modem responds but no SIM card in slot detected.  
 Clear condition: Modem detects valid SIM card. 
 
