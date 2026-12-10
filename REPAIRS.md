@@ -527,11 +527,6 @@ make the bike answer to your app at all.
   in hex plus `DeBug`, so `4F9ECBDeBug` for the address above.
 - `info` in the bledebug console prints the BLE MAC address it is using.
 
-
-
-
-
-
 ### Sensors & Components
 
 #### Error 38
@@ -615,19 +610,39 @@ Only longterm solution is to replace the entire cable boom to the new version.
 
 ## 📶 Connectivity Repairs (Errors 54-58)
 
+### Error 54, 56, 57, 58
+
+The modem and all the modem related errors result in modem_info_ready() check at OEM 0x08026D98 (1.9.3) to fail.  
+This results in no motor support and shifter stuck in first gear!  
+
+
+#### Patch firmware
+
+Patch out the modem check in the firmware. This restores the motor and shifter.  
+
+Use chwdt/vanmoof-tools to patch out either with "-g" the whole modem or "-s" to disable the iccid check so you can use any sim.  
+For "-s" you can use any old sim you just need to remove the PIN. The sim does not need to be able to connect to the network!
+So you can use any sim from an old subscription as long as a phone detects the sim, remove the pin and insert it into the bike.  
+
+After you patched out the modem or the check you install the "new" firmware as described in the README.md via the debug port.  
+
+#### use another sim
+
+-> ex: from a fried module
+
+#### fake SIM
+
+-> It should be possible to use any sim and write the "correct" iccid into it.  
+Since the sim never needs to connect to the network to restore motor and shifter.  
+
+
 ### Error 54
 
 SIM Card not detected.  
 
-Potential impact: Err 23 is shown on the Bike, with Ride Pro theft protection no longer active.  
-**Motor assist and shifting stop working.** On an X3 with the SIM card removed,
-the display, lights, app and speedometer all worked, but the motor gave no
-assist (motor current stayed at 0.1 A, even with boost pressed) and the gears
-did not shift while riding. Putting the original SIM card back cleared Err 54
-and both came back. So don't take the SIM out, even though the 2G network it
-used has been shut down.  
+Potential impact: Err 54 is shown on the Bike, odly shifter and motor are offline, theft protection no longer active.  
 Set condition: Modem responds but no SIM card in slot detected.  
-Clear condition: Modem detects valid SIM card. 
+Clear condition: Modem detects valid SIM card.  
 
 
 Check if the SIM card works in another modem, Phone, Smartphone.    
@@ -635,9 +650,33 @@ If the SIM card is dead, which happens, you are out of luck. But you can use ano
 The identification is done with the MAC from the BLE chip.  
 In MODEM.md are examples on how to check the SIM.  
 
-Errors 56, 57
+### Error 56
 
-Error 58
+Potential impact: Err 56 is shown on the Bike, odly shifter and motor are offline, theft protection no longer active.  
+Set condition: Modem responds but wrong SIM card in slot detected.  
+Clear condition: Modem detects valid SIM card.  
+
+The module is looking for a SIM Card with a specific ICCID (Integrated Circuit Card Identifier).  
+
+The Prefix of that is  
+```console
+89 31 44 0400 
+MM CC II N{12} C
+
+MM = 89 (Mobile Networks)
+CC = 31 (Netherlands, The)
+II = 4X Vodafone
+N{12} = Account ID
+C = Checksum
+```
+
+### Error 57
+
+Potential impact: Err 57 is shown on the Bike, odly shifter and motor are offline, theft protection no longer active.  
+Set condition: Modem responds but can't read SIM card.  
+Clear condition: Modem detects readable SIM card.  
+
+### Error 58
 
 GSM modem might be dead. Check the output from GSMdebug. The good thing is this chip is easy to get.
 

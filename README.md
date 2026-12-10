@@ -201,22 +201,6 @@ I2C1 Error
 ```
 you cannot really login..
 
-### Err 54 (no/bad SIM Card)
-
-The module is looking for a SIM Card with a specific ICCID (Integrated Circuit Card Identifier).
-
-The Prefix of that is 
-```console
-89 31 44 0400 
-MM CC II N{12} C
-
-MM = 89 (Mobile Networks)
-CC = 31 (Netherlands, The)
-II = 4X Vodafone
-N{12} = Account ID
-C = Checksum
-```
-
 ### Firmware
 
 We are looking for
