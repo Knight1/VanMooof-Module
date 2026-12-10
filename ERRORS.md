@@ -132,7 +132,7 @@ Bring the bike back to normal operating temperatures
 
 | Code   | What It Is        | What It Means                                   |
 |--------|-------------------|-------------------------------------------------|
-| **54** | **NO_SIMCARD**    | SIM card not detected                           |
+| **54** | **NO_SIMCARD**    | SIM card not detected. Motor assist and shifting are disabled |
 | **55** | **I2C3_FAIL**     | Communication bus error on startup              |
 | **56** | **CCID_SIMCARD**  | Wrong SIM card ICCID                            |
 | **57** | **READ_SIMCARD**  | SIM detected but can't communicate with VanMoof |

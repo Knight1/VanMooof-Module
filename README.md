@@ -777,6 +777,47 @@ TIME;        LiPOSOC; BMSSOC; BATTEMP; BATVOLTAGE; BATCURRENT; MOTORCURRENT; MOT
 01/00:11:04; 0.0;     -1;     -247.-6; 0.00;       0.00;       0.0;          0;        0;         0.0;   4119.5; 0;     0;   0
 ```
 
+`MOTORCURRENT` is in A. While riding with working assist it goes well above 0.
+If it stays at about 0.1 A at speed, even with boost pressed (`BOOST` 100),
+the motor is not being driven.
+
+`motorstatus` asks the motor chip directly. Fields seen on an X3 (mainware 1.08.01, motorware X.0.00.22):
+
+```
+error 0x0000
+speed 0
+I     1
+m_tmp -272
+d_tmp 22
+Ubat  416
+fw    X.0.00.22
+io    0001
+wlsp  0
+Pdsp  0
+Pdtrq 0
+```
+
+| Field | Meaning (as observed) |
+| --- | --- |
+| `error` | Motor chip error flags, `0x0000` when fine |
+| `I` | Motor current, 1 = 0.1 A |
+| `d_tmp` | Driver temperature, probably °C |
+| `Ubat` | Battery voltage the motor chip sees, 416 = 41.6 V |
+| `fw` | Motorware version. Blank in `ver` when the module runs without the main battery |
+| `wlsp` | Front wheel speed from the hub hall sensor in 0.1 km/h, matches `SPEED` in the log line |
+| `Pdsp` | Pedal cadence |
+| `Pdtrq` | Pedal torque. Stayed 0 on our X3 even with full force on the crank; OpenMoof lists the X3 pedal sensor as a cadence-only sensor |
+
+`torque` and `pedal_speed` in the `<GLOBAL>` block of `show` mirror `Pdtrq` and `Pdsp`.
+
+`speed <n>` overrides the speed the mainware uses, in 0.1 km/h (`speed 100`
+makes the log show `SPEED 10.0`), and `speed 0` turns the override off. It
+doesn't change `wlsp`, so the motor chip still sees the real wheel speed. It
+is no use for testing the motor with the wheel standing still. The rear hub
+seemed to shift when we tried it, so it may help when testing the e-shifter.
+
+`Error Flags: 0x00400000 00000000` with only Err 54 active: bit 22 of the first word is set (32 + 22 = 54), so the first word appears to hold errors 32-63.
+
 ### Update mainware Firmware
 
 I use minicom on the Mac. The easiest way is to go into the Folder with the Firmware and then start minicom.  
