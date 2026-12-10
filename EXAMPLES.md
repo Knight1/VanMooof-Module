@@ -125,11 +125,13 @@ To inspect what permissions a dump exposes:
 ./cmd -f dump.rom -perms
 ```
 
-Each record is rendered as a multi-line block showing the 16-byte
-key material (hex, plus ASCII when meaningful), the key id with a
-human-readable label, the permission mask, and the tag. Known key
-ids are labelled `BikeComm` (1), `Sharing` (2), `Workshop` (3) and
-`OWNER_PERMS` (0).
+Each record is rendered in two blocks: the record fields exactly as
+they sit in the flash (key material, key id, permission mask, tag,
+CRC), followed by an interpretation derived from the permission mask
+alone. The key id is an opaque record selector with no role meaning
+(see PERMS.md), so it is printed raw; the interpretation block names
+every set bit and closes with a one-line class summary of what the
+mask grants.
 
 Sample output for a *provisioned* bike (key bytes redacted):
 
@@ -137,25 +139,42 @@ Sample output for a *provisioned* bike (key bytes redacted):
 Secrets sector @ 0x5A000 — user-keyed records (slots [0x00, 0x7B]):
 
   slot   0 (0x00):
-    key id    : 0x00000001  (BikeComm)
-    key (hex) : XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-    perm mask : 0x000003FE
-    tag       : "UKEY" (0x59454B55)
-    crc       : 0x........
+    record fields:
+      key (hex)  : XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+      key id     : 0x00000001
+      perm mask  : 0x000003FE
+      tag        : "UKEY" (0x59454B55)
+      crc        : 0x........
+    interpretation (from the mask; the id carries no role meaning):
+      0x002 backup code / state of charge (0x5503)
+      0x004 lock state machine + alarm (0x5523, 0x5524)
+      0x008 firmware update (0x5511, 0x5512)
+      0x010 unused
+      0x020 unused
+      0x040 unused
+      0x080 lock / unlock (0x5521)
+      0x100 settings bucket (never enforced on writes)
+      class      : full: backup code and firmware update included
 
   slot   1 (0x01):
-    key id    : 0x00000002  (Sharing)
-    key (hex) : XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-    perm mask : 0x00000000
-    tag       : "UKEY" (0x59454B55)
-    crc       : 0x........
+    record fields:
+      key (hex)  : XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+      key id     : 0x00000002
+      perm mask  : 0x00000000
+      tag        : "UKEY" (0x59454B55)
+      crc        : 0x........
+    interpretation (from the mask; the id carries no role meaning):
+      class      : dormant: no gated rights
 
   slot   2 (0x02):
-    key id    : 0x00000003  (Workshop)
-    key (hex) : XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-    perm mask : 0x00000000
-    tag       : "UKEY" (0x59454B55)
-    crc       : 0x........
+    record fields:
+      key (hex)  : XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+      key id     : 0x00000003
+      perm mask  : 0x00000000
+      tag        : "UKEY" (0x59454B55)
+      crc        : 0x........
+    interpretation (from the mask; the id carries no role meaning):
+      class      : dormant: no gated rights
 
 Manufacturing key (slot 0x7E): PRESENT
 Device state: PROVISIONED — firmware will NOT synthesise the default OWNER_PERMS record.
@@ -171,12 +190,25 @@ Secrets sector @ 0x5A000 — user-keyed records (slots [0x00, 0x7B]):
   (no CRC-valid records found)
 Manufacturing key (slot 0x7E): absent
 Device state: UNPROVISIONED — firmware will synthesise the default OWNER_PERMS record:
-    key id    : 0x00000000  (OWNER_PERMS (default))
-    key (hex) : 5F5F5F5F5F4F574E45525F5045524D53
-    key (ascii): "_____OWNER_PERMS"
-    perm mask : 0xFFFFFFFF
-    tag       : "UKEY" (0x59454B55)
-    crc       : 0x........
+    record fields:
+      key (hex)  : 5F5F5F5F5F4F574E45525F5045524D53
+      key (ascii): "_____OWNER_PERMS"
+      key id     : 0x00000000
+      perm mask  : 0xFFFFFFFF
+      tag        : "UKEY" (0x59454B55)
+      crc        : 0x........
+    interpretation (from the mask; the id carries no role meaning):
+      0x001 unused
+      0x002 backup code / state of charge (0x5503)
+      0x004 lock state machine + alarm (0x5523, 0x5524)
+      0x008 firmware update (0x5511, 0x5512)
+      0x010 unused
+      0x020 unused
+      0x040 unused
+      0x080 lock / unlock (0x5521)
+      0x100 settings bucket (never enforced on writes)
+      0x200 0x400 0x800 ... 0x80000000 reserved (nothing requires them)
+      class      : everything (the unprovisioned default mask)
 ```
 
 ## Encryption/Decryption Operations

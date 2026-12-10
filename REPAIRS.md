@@ -471,10 +471,32 @@ make the bike answer to your app at all.
 
 #### Error 38
 
+Internal LiPo gauge (STC3115) not returning a valid reading. This is the small backup cell on the
+module that keeps alarm, tracking and BLE alive when the main battery is out or empty. On 38 the
+bike no longer knows its charge level, so its sleep and LiPo-charge decisions go wrong.
+
+Potential impact: theft tracking and alarm unreliable once the main battery is removed.  
+Set condition: five gauge reads in a row fail. The check runs every 30 s, so roughly 2.5 minutes.  
+Clear condition: one good read - it clears itself immediately.  
+
+Console `stc` reads the gauge, `show` prints `LiPo Status`. The log shows `ERR Read STC` per failed
+read, or `ERR init STC3115` if it was already bad at boot.
+
+Usually the cell itself. These are years old now, and a flat or disconnected cell leaves the gauge
+unpowered so it stops answering at all.
+
 Charge module via 12Vdc or charge the module battery directly.  
 If you can, check internal resistance to check battery health.  
 
 Otherwise: Replace module battery  
+
+Rule out two things before you replace anything:
+- The gauge shares its I2C bus (PA8 clock, PC9 data) with the config EEPROM and the LIS3DH motion
+  sensor. If the alarm also stopped reacting to movement, or settings stopped sticking, it is the
+  bus and not the cell. **Error 55** alongside 38 says the same thing.
+- After the cell has been disconnected the gauge restarts its coulomb count and reports "not
+  running" until enough charge has moved through it, which raises 38 on healthy hardware. Charge
+  it and ride before condemning anything; it clears on its own.
 
 #### Errors 40, 41
 

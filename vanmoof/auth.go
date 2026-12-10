@@ -40,23 +40,83 @@ import (
 	"strings"
 )
 
-// Known client key ids (the uint32 at payload+16). The OEM Fixie/
-// VanMoof app uses these slots; mapping is from the "Features" list
-// in README.md and from observed dumps.
-var clientKeyNames = map[uint32]string{
-	0x00000000: "OWNER_PERMS (default)",
-	0x00000001: "BikeComm",
-	0x00000002: "Sharing",
-	0x00000003: "Workshop",
+// Known client key ids (the uint32 at payload+16). The id is an opaque
+// record selector: the word a client later claims in the 0x5502
+// handshake and the upsert's lookup key. It is not a slot index and
+// the firmware attaches no role meaning to it, so records are NOT
+// labelled by id anywhere in this package: what a credential can do
+// is read from its permission mask instead (PermClass, PermMaskBits).
+// Ids seen so far on live bikes, pure correlation, not semantics:
+// id 1 carried mask 0x3FE, id 2 mask 0, and bike-share invitations
+// from the getBikeMessages API rotate the record at id 3 (mask 0x1F4
+// seen). See PERMS.md for the permission-bit meanings.
+
+// permBitNames maps each permission bit observed in the bleware GATT
+// registry (1.4.01/2.4.01, service table at flash 0x2A2F8) to the
+// characteristic gates it belongs to. The registry's per-characteristic
+// write requirement at entry+0x14 is compared as a single byte against
+// a session's runtime mask, so only the bits up to 0x80 gate writes;
+// the read requirement at entry+0x10 is compared as the full u32, so
+// 0x100 gates reads for real. See PERMS.md for the full story.
+var permBitNames = []struct {
+	bit  uint32
+	name string
+}{
+	{0x001, "unused"},
+	{0x002, "backup code / state of charge (0x5503)"},
+	{0x004, "lock state machine + alarm (0x5523, 0x5524)"},
+	{0x008, "firmware update (0x5511, 0x5512)"},
+	{0x010, "unused"},
+	{0x020, "unused"},
+	{0x040, "unused"},
+	{0x080, "lock / unlock (0x5521)"},
+	{0x100, "settings bucket (never enforced on writes)"},
 }
 
-// clientKeyName returns a human-readable label for a known client
-// key id, or "unknown" for ids we have not catalogued yet.
-func clientKeyName(id uint32) string {
-	if name, ok := clientKeyNames[id]; ok {
-		return name
+// PermMaskBits returns one string per permission bit set in mask,
+// each naming what the bit gates. Bits the registry never uses are
+// labelled "unused" or "reserved" so a reader can tell a grant from a
+// gravestone.
+func PermMaskBits(mask uint32) []string {
+	var out []string
+	for _, e := range permBitNames {
+		if mask&e.bit != 0 {
+			out = append(out, fmt.Sprintf("0x%03X %s", e.bit, e.name))
+		}
 	}
-	return "unknown"
+	var reserved []string
+	for b := uint(10); b < 32; b++ {
+		if mask&(uint32(1)<<b) != 0 {
+			reserved = append(reserved, fmt.Sprintf("0x%03X", uint32(1)<<b))
+		}
+	}
+	if len(reserved) > 0 {
+		out = append(out, fmt.Sprintf("%s reserved (nothing requires them)", strings.Join(reserved, " ")))
+	}
+	return out
+}
+
+// PermClass classifies a permission mask by what it actually grants.
+// Key ids carry no meaning the firmware enforces, so the mask is the
+// only honest basis for a label: the enforced distinctions are the
+// backup-code bit (0x002) and the firmware-update bit (0x008).
+func PermClass(mask uint32) string {
+	backup := mask&0x002 != 0
+	update := mask&0x008 != 0
+	switch {
+	case mask == 0:
+		return "dormant: no gated rights"
+	case mask == 0xFFFFFFFF:
+		return "everything (the unprovisioned default mask)"
+	case backup && update:
+		return "full: backup code and firmware update included"
+	case backup:
+		return "partial: backup code, no firmware update"
+	case update:
+		return "partial: firmware update, no backup code"
+	default:
+		return "rider: no backup code, no firmware update"
+	}
 }
 
 // Slot layout of the external-flash secrets sector. Slots [0, 0x7B]
@@ -356,8 +416,11 @@ func PrintPerms(file *os.File) error {
 	return nil
 }
 
-// printRecord renders one 32-byte keyed record. Pass slot == -1 for
-// the synthesised OWNER_PERMS record (skips the slot header line).
+// printRecord renders one 32-byte keyed record, split into the fields
+// exactly as they sit in the record, followed by an interpretation
+// block derived from the permission mask (never from the key id,
+// which carries no role meaning). Pass slot == -1 for the synthesised
+// OWNER_PERMS record (skips the slot header line).
 func printRecord(slot int, rec []byte) {
 	keyMaterial := rec[:secretsKeyOffset]
 	keyID := binary.LittleEndian.Uint32(rec[secretsKeyOffset : secretsKeyOffset+4])
@@ -368,14 +431,21 @@ func printRecord(slot int, rec []byte) {
 	if slot >= 0 {
 		fmt.Printf("  slot %3d (0x%02X):\n", slot, slot)
 	}
-	fmt.Printf("    key id    : 0x%08X  (%s)\n", keyID, clientKeyName(keyID))
-	fmt.Printf("    key (hex) : %s\n", strings.ToUpper(hex.EncodeToString(keyMaterial)))
+	fmt.Printf("    record fields:\n")
+	fmt.Printf("      key (hex)  : %s\n", strings.ToUpper(hex.EncodeToString(keyMaterial)))
 	if ascii := printablePrefix(keyMaterial); ascii != "" {
-		fmt.Printf("    key (ascii): %q\n", ascii)
+		fmt.Printf("      key (ascii): %q\n", ascii)
 	}
-	fmt.Printf("    perm mask : 0x%08X\n", mask)
-	fmt.Printf("    tag       : %q (0x%08X)\n", tagToASCII(tag), tag)
-	fmt.Printf("    crc       : 0x%08X\n\n", crc)
+	fmt.Printf("      key id     : 0x%08X\n", keyID)
+	fmt.Printf("      perm mask  : 0x%08X\n", mask)
+	fmt.Printf("      tag        : %q (0x%08X)\n", tagToASCII(tag), tag)
+	fmt.Printf("      crc        : 0x%08X\n", crc)
+	fmt.Printf("    interpretation (from the mask; the id carries no role meaning):\n")
+	for _, bit := range PermMaskBits(mask) {
+		fmt.Printf("      %s\n", bit)
+	}
+	fmt.Printf("      class      : %s\n", PermClass(mask))
+	fmt.Println()
 }
 
 // tagToASCII converts a little-endian 4-byte tag (as stored in the
