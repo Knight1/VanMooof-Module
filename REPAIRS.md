@@ -88,7 +88,7 @@ Possible causes:
 The bike shows "Err 23" and the app is unable to connect to the bike.  
 In the meantime, you can still unlock the bike via the backup code.  
 
-Potential impact: No communication with the bike via the app possible.  
+Potential impact: No communication with the bike via the app possible, theft protection no longer active. 
 Set condition: The STM32 chip is unable to communicate with the Texas Instruments CC2642 chip and resets the chip.  
 Clear condition: The STM32 chip is able to communicate again.  
 Possible causes:  

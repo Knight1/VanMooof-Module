@@ -1,9 +1,10 @@
 # VanMoof S3 credentials, key ids and permission bits
 
 How the S3/X3 bleware (TI CC2642R1F) decides what a connected client may
-do. Sources: the bleware 2.4.01/1.4.01. See BLEUUID.md for the
-characteristic identities and vanmoof-tools `mkeymsg` for the message
-tooling.
+do. Sources: the bleware 2.4.01/1.4.01. See [BLEUUID.md](BLEUUID.md) for the
+characteristic identities and the vanmoof-tools message tooling
+([docs/mkeymsg.md](https://github.com/chwdt/vanmoof-tools/blob/main/docs/mkeymsg.md),
+[docs/mkeymsg-protocol.md](https://github.com/chwdt/vanmoof-tools/blob/main/docs/mkeymsg-protocol.md)).
 
 ## The credential record
 
@@ -61,7 +62,7 @@ requirement masks:
 - write requirement, a u32 at entry `+0x14`
 - read requirement, a u32 at entry `+0x10`
 
-The enforcement is asymmetrical (decomp security finding S3): the write
+The enforcement is asymmetrical (decomp [security finding S3](https://github.com/Knight1/vanmoof-s3-decomp/blob/main/bleware/docs/security.md)): the write
 gate loads the requirement as a single byte (`entry[0x14]` in
 `xs3_gatt_process_write_event`), so only the bits up to `0x80` ever
 gate a write; the read gate compares the full u32
