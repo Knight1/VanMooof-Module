@@ -1,0 +1,31 @@
+# All text files are stored with LF in the repository.
+* text=auto
+
+# Sources
+*.go   text diff=golang
+*.s    text
+*.c    text
+
+# Scripts: force LF so they keep working in WSL/Linux shells
+*.sh   text eol=lf
+*.bash text eol=lf
+
+# Docs and config
+*.md   text
+*.mod  text
+*.sum  text
+*.yml  text
+*.yaml text
+*.json text
+*.txt  text
+*.cfg  text
+
+# Binaries: never attempt line-ending conversion or diffing
+*.rom  binary
+*.pak  binary
+*.bin  binary
+*.wav  binary
+*.exe  binary
+*.pdf  binary
+*.zip  binary
+*.png  binary
