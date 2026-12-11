@@ -254,10 +254,10 @@ cold boot (remove all power): the first `ver` right after flashing still showed
     d. If the flash was successful and you used the modified single image the chip will stay unlocked. If you flashed the original images the chip will become locked again.  
     e. You can check if you can already connect to the bike again. If the flash was successful the chip should already be ready to accept commands. At least it announces the ES3-MAC via BLE.
 
-5. Assembly
+5. Assembly & Find My setup
 
     a. Use Loctite on the screws of the 5 big wires. They carry a lot of current and must not work loose. Keep it off the contact faces: the top of the round aluminium post and the round metal plate on the wire. Those must stay clean.  
-  
+    b. If you used Find My you need to remove the bike from the Find My app, then press the power button twice and look for the bike via the Find My app.  
 
 
 #### Restoring Find My (FMNA) after the rework
