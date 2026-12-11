@@ -108,16 +108,18 @@ chip has power and is not held in reset, so the firmware is the likely problem.
 On the X3 above they read 3.27 V and 3.24 V.  
 
 This explains how to flash new firmware.  
-If your chip is dead, you need to solder a new one onto the PCB with a hot air station, change the secondary MAC and change the bleware to use it.
+**If your chip is dead**, you need to solder a new one onto the PCB with a hot air station, change the secondary MAC and change the bleware to use it.
   
+**Precautions**
+
+If your S3 Bike has Find My (2021 and later) "ELECTRIFIED_2021" or later in API, and all S4 Bikes, and you want to keep it you have to make an SPI dump BEFORE you even touch the ble chip.
+More Infos [Restoring Find My (FMNA) after the rework](#restoring-find-my-fmna-after-the-rework).
+
 1. Getting all the tools you need  
-    a. XDS110 adapter from your friendly Chinese supplier  
+    a. XDS110 (Windows, free Texas Instruments Account required) or SEGGER J-Link (Linux, macOS) adapter from your friendly Chinese supplier  
     b. Torx screwdrivers  
-    c. For now, a Windows PC  
-    d. A Texas Instruments account to download the software  
-    e. Possibly a USB extension cord  
-    f. Loctite  
-    g. 12Vdc permanently attached to the charging port of the PCB (or another method to supply all power rails of the CC26xx chip)  
+    c. Loctite  
+    d. 12Vdc permanently attached to the charging port of the PCB (or another method to supply all power rails of the CC26xx chip)  
 
 For the clip:  
     h. Test stand PCB clip with 2x5 pins  
@@ -227,18 +229,6 @@ port again, so a later JTAG session needs another unsecure. After flashing, do a
 cold boot (remove all power): the first `ver` right after flashing still showed
 `BLEWare 0.0.00`.
 
-The mass erase also wipes the Find My data stored in the chip. After the
-reflash the BLE shell (`bledebug`) showed Find My as "not provisioned", even though the app
-connected and everything else worked.
-
-##### Things that went wrong here
-
-- JTAG1 pin 10 (RESET_N) tore off the PCB when the wires were desoldered. The chip
-  still runs on its internal pull-up, and `blereset` still worked afterwards.
-- A solder bridge between JTAG1 pin 1 (VDDS) and pin 2 (GND) left the module
-  completely dead after reassembly: no boot, the charger just clicked. Removing the
-  bridge fixed it. Check those pads before closing the module.
-
 3. Prepare to flash the chip
 
     a. On Windows you need to download the [SmartRF Flash Programmer 2](https://www.ti.com/tool/de-de/download/FLASH-PROGRAMMER-2/1.8.2) to "Force Mass Erase" the CC26xx chip.  
@@ -268,6 +258,105 @@ connected and everything else worked.
 
     a. Use Loctite on the screws of the 5 big wires. They carry a lot of current and must not work loose. Keep it off the contact faces: the top of the round aluminium post and the round metal plate on the wire. Those must stay clean.  
   
+
+
+#### Restoring Find My (FMNA) after the rework
+
+The short version: the identity data (serial, Apple software-auth token, keys)
+lives in the external SPI record and survives the mass erase; what the erase
+kills on-chip is only the master copy of it at 0x54000 plus the Find My
+pairing bonds. That master copy can be rebuilt **from a SPI dump** of that
+bike, because every field the firmware's fallback reads from the 0x54000 page
+exists in the decrypted record. Full details, layouts and firmware addresses:
+[FMNA.md](FMNA.md) and the `fmna_storage.md` chapter of the S3 bleware decomp.
+
+Before anything else, take a SPI dump of the module (the same rig as for
+`-dump`) and check it, *it is the only copy of the identity data once the
+on-chip page is gone*:
+
+```console
+VanMooof-Module -f dump.rom -fmna                        # SHA/decrypt check + field dump
+VanMooof-Module -f dump.rom -fmna-hawk hawk_54000.bin    # rebuild the 0x54000 page (0x2000 bytes)
+```
+
+The MAC for the AES key does not have to come from the dump: the app already
+knows it, the API's `bikeDetails` returns it (`macAddress`, printed order), so
+`-fmna-mac 24:9F:89:42:42:42` with the API value works even when the dump's own
+MAC records are gone. It is also printed on the underside of the module, 
+useful when you have no account/API access at all (second-hand bike).  
+Production bikes have the registered MAC burned into  
+the chip's FCFG1, and that is what the FMNA key derives from.
+
+- **Record validates:** proceed below. Do this while the JTAG rig is still
+  attached, before you close the module.
+- **Record blank or fails validation:** there is nothing on the bike to
+  restore from. Non-FMI bikes have this area erased from the factory, for
+  them "not provisioned" is the normal state, not a fault.
+
+**Via J-Link (same session as the bleware reflash):**
+
+```
+loadbin hawk_54000.bin 0x54000
+verifybin hawk_54000.bin 0x54000
+```
+
+Order matters: the page must be written *after* the last unsecure / mass
+erase, or the unsecure wipes it again. With the original images the port
+re-locks afterwards, so keep it in the same session. On the next cold boot
+the external load fails, the firmware falls back to the internal page,
+re-creates the external record from it, and `info` in `bledebug` shows
+`FMNA status ...: unpaired` instead of `not provisioned`.
+
+**Via the BLE shell (no JTAG):**
+
+```
+fmna-erase-external
+fmna-blob-upload-int
+```
+
+`fmna-erase-external` is only needed if the external record is corrupt, and
+it destroys the good blob too, so have the dump ready first. Then
+`fmna-blob-upload-int` and Y-Modem `hawk_54000.bin` (up to 0x2000 bytes); it
+replies `FMNA is provisioned: 1` and resets the chip.
+
+Avoid `fmna-rework` for this: its success check is inverted in the shipped
+image, it prints "Failed to sync" even after a successful synchronisation.
+The data is stored anyway - verify with `info` after the reboot instead of
+trusting that line.
+
+**Fidelity note:** the 0x54000 page carries serial, token, UUID, both P-256
+keys and metadata, but not the record's `secret1`/`Q_A`/`secret2`. If you can
+write the external SPI flash directly, the cleanest repair is
+`fmna-erase-external` plus writing the original record page (dump bytes
+0x7C000..0x7C800) back to 0x7C000; that restores the record byte-for-byte.
+
+**Afterwards** the owner has to re-pair Find My in the app: the pairing bonds
+died with the mass erase. That is expected, per Apple's spec the
+token/UUID/serial persist, the pairing rotates the token, and the firmware
+re-stores the record with the new values.
+
+**Which bike / which chip:** the firmware derives the AES key from the FCFG1
+MAC of the physical CC2642 at runtime. After a same-chip mass erase that is
+still the original MAC (equal to the API's `macAddress`), so both restore
+routes above work. If you *replaced* the chip (the "solder a new one" case),
+its FCFG1 MAC is a different one and a raw copy of the encrypted record will
+never decrypt - use the HAWK-page route only: the page is plaintext, and the
+firmware re-encrypts the record under the new chip's own FCFG1 when it first
+stores it. Serial and Apple token move over unchanged; no re-provisioning at
+the API level happens either way - the API MAC is only used to *decrypt the
+old record offline*.
+
+**Dump-first** is not paranoia: it is forced by the firmware's own write paths:
+while the bike sits unprovisioned (internal page gone, load failing, swap
+sector blank) a boot never touches the external record. But the moment the
+HAWK page is back, the first synchronisation rewrites the external area - and
+if that store stumbles, its failure branch runs `fmna-erase-external` and wipes
+all four sectors. Corrupt-but-forensically-recoverable records must be saved
+*before* restoring the page. (The app can also order a full Find My wipe on a
+provisioned bike - backoffice command 10 wipes the internal page plus all
+external sectors - but that only runs as an explicit remove-Find-My / factory
+reset and is refused while unprovisioned. See FMNA.md, "Can the firmware wipe
+the external record by itself?")
 
 
 ##### CC2642R chip pinout
@@ -458,9 +547,9 @@ Any of these gives you the address of the chip being replaced:
 
 - The backside of the Handbook where the QR Code is.
 - On the underside of the Module.
-- The bike's previous Bluetooth device name, `ES3-F88A5E4F9ECB`, the address without
+- The bike's previous Bluetooth device name, `ES3-F88A5E424242`, the address without
   separators.
-- Key `0x7f` on the external SPI flash, which reads `F88A5E4F9ECBMOOF` in ASCII
+- Key `0x7f` on the external SPI flash, which reads `F88A5E424242MOOF` in ASCII
   (`dump keys` in the bledebug console, see [ble-patch](#ble-patch)). The keys
   live on the SPI flash next to the BLE chip, not inside it, so the address is
   still recoverable from a dead chip: dump the SPI flash and search for
@@ -468,6 +557,8 @@ Any of these gives you the address of the chip being replaced:
 - `dump mem 500012e8 8` in the bledebug console, if the old chip still runs.
   That is FCFG1 `MAC_BLE_0/1`, the primary address, low byte first.
 - Your VanMoof account via the API.
+- [vanmoof-certificates](https://github.com/Knight1/vanmoof-certificates) shows you the mac address
+- Alternative Apps. At least MoofMate shows the ble mac in the Bike Settings.  
 
 ### 2. Stamp it into the boot loader page
 
@@ -477,7 +568,7 @@ top half of the 64-bit field stays `ff ff`:
 
 ```
 cp bleboot_1.0.0.bin bleboot_f88a5e4f9ecb.bin
-MAC=f8:8a:5e:4f:9e:cb
+MAC=f8:8a:5e:42:42:42
 printf "$(echo $MAC | awk -F: '{for (i=6;i>=1;i--) printf "\\x%s", $i}')\xff\xff" |
     dd of=bleboot_f88a5e4f9ecb.bin bs=1 seek=$((0x1fd0)) conv=notrunc
 ```
@@ -485,7 +576,7 @@ printf "$(echo $MAC | awk -F: '{for (i=6;i>=1;i--) printf "\\x%s", $i}')\xff\xff
 The `awk` reverses the six bytes; check the result before going on:
 
 ```
-$ xxd -s 0x1fd0 -l 8 bleboot_f88a5e4f9ecb.bin
+$ xxd -s 0x1fd0 -l 8 bleboot_f88a5e424242.bin
 00001fd0: cb9e 4f5e 8af8 ffff                      ..O^....
 ```
 
@@ -505,7 +596,7 @@ ble-patch -v -m bleware_2.4.01_mac.bin
 ### 4. Merge, check, flash
 
 ```
-ble-merge -v bleware_2.4.01_mac.bin bleboot_f88a5e4f9ecb.bin cc2642r1f.hex
+ble-merge -v bleware_2.4.01_mac.bin bleboot_f88a5e424242.bin cc2642r1f.hex
 ```
 
 The `-v` CCFG dump is the last chance to catch a wrong address. For
@@ -522,9 +613,9 @@ make the bike answer to your app at all.
 
 ### 5. Confirm on the bike
 
-- It advertises as `ES3-F88A5E4F9ECB` again.
+- It advertises as `ES3-F88A5E424242` again.
 - The bledebug console password follows the new address: the last three bytes
-  in hex plus `DeBug`, so `4F9ECBDeBug` for the address above.
+  in hex plus `DeBug`, so `424242DeBug` for the address above.
 - `info` in the bledebug console prints the BLE MAC address it is using.
 
 ### Sensors & Components

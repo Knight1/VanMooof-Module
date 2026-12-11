@@ -78,6 +78,33 @@ const (
 	fmnaOffSecret2 = 0x504 // 32 B key material
 )
 
+// Internal-flash (CC2642) image-provisioning page, the "HAWK" image. A second
+// master copy of the provisioning data lives on-chip at 0x54000 (one 0x2000
+// flash sector, between the app image and bleboot at 0x56000). At boot the
+// firmware loads the external record first; only when that fails does it fall
+// back to this page (sync_image_provisioning_area, bleware 2.4.01 @ 0xA000)
+// and re-create the external record from it. All fields it contains are
+// contiguous, so the page is exactly magic || pubA || pubB || UUID || serial
+// || token || meta || SHA-256.
+const (
+	fmnaHawkBase  int64 = 0x00054000 // on-chip page address
+	fmnaHawkSize        = 0x2000     // one CC26x2 flash sector (8 KB)
+	fmnaHawkMagic       = "HAWK"     // 4-byte magic at page offset 0
+)
+
+// Field layout inside the 0x2000 HAWK page (page-relative offsets).
+const (
+	hawkOffMagic  = 0x000 // 4 B  "HAWK"
+	hawkOffPubA   = 0x004 // 65 B EC P-256 public key (record +0x19)
+	hawkOffPubB   = 0x045 // 65 B EC P-256 public key (record +0x5A)
+	hawkOffUUID   = 0x086 // 16 B software-auth UUID (record +0x9B)
+	hawkOffSerial = 0x096 // 16 B ASCII serial number (record +0x01)
+	hawkOffToken  = 0x0A6 // 1024 B software-auth token (record +0xAB)
+	hawkOffMeta   = 0x4A6 // 8 B metadata / flags (record +0x11)
+	hawkOffSHA    = 0x4AE // 32 B SHA-256 over page[0 .. 0x4AE)
+	hawkSHACovers = 0x4AE // bytes covered by the SHA-256
+)
+
 // DumpFMNA reads the FMNA factory blob from a flash dump, verifies its
 // SHA-256, decrypts it with the device-bound AES key, and prints the decoded
 // provisioning fields. macOverride, if non-empty, supplies the BLE MAC used
@@ -148,6 +175,74 @@ func DumpFMNA(file *os.File, macOverride, outPrefix string) error {
 	return nil
 }
 
+// BuildFMNAHawk reconstructs the CC2642 on-chip image-provisioning page (the
+// "HAWK" image, internal flash 0x54000) from the external FMNA record in the
+// dump. This is the missing master copy after an error-23 repair: a debug-port
+// unlock mass-erases the CC2642 and with it the 0x54000 page, after which the
+// FMI bleware reports Find My as "not provisioned" whenever the external record
+// cannot be loaded either. Every field the firmware copies from the page exists
+// in the decrypted record, so the page can be rebuilt byte-exactly from a dump.
+//
+// The written file is 0x2000 bytes (one flash sector), 0xFF-padded, ready for
+// upload with the bledebug "fmna-blob-upload-int" Y-Modem command or a JLink
+// "loadbin <file> 0x54000" in the same session as the bleware reflash.
+//
+// Caveats:
+//   - The page is MAC-independent (no encryption), but it only makes Find My
+//     work again on the bike it came from: the record itself stays device-bound
+//     through the MAC-derived AES key, and serial + token are checked by Apple.
+//   - secret1 (+0x4AB), Q_A (+0x4CB) and secret2 (+0x504) have no slot in the
+//     HAWK page; a record re-created from the page carries 0xFF there. A bike
+//     whose external record still validates should keep that record instead.
+func BuildFMNAHawk(file *os.File, macOverride, outPath string) error {
+	ciphertext := readFromFile(file, fmnaAreaBase, fmnaBlobLen)
+	if len(ciphertext) < fmnaBlobLen {
+		return fmt.Errorf("short read at 0x%X (%d bytes)", fmnaAreaBase, len(ciphertext))
+	}
+	if allByte(ciphertext, 0xFF) || allByte(ciphertext, 0x00) {
+		return fmt.Errorf("FMNA area is blank - this dump has no Find My record to rebuild from")
+	}
+
+	mac, macSrc, err := resolveFMNAMac(file, macOverride)
+	if err != nil {
+		return err
+	}
+	plain, _ := fmnaTryDecrypt(ciphertext, mac)
+	if plain == nil {
+		return fmt.Errorf("decryption failed: version byte != 0x%02X for either MAC byte order "+
+			"(wrong MAC? supply it with -fmna-mac AA:BB:CC:DD:EE:FF)", fmnaVersion)
+	}
+
+	page := make([]byte, fmnaHawkSize)
+	for i := range page {
+		page[i] = 0xFF
+	}
+	copy(page[hawkOffMagic:], []byte(fmnaHawkMagic))
+	copy(page[hawkOffPubA:], plain[fmnaOffPubA:fmnaOffPubA+65])
+	copy(page[hawkOffPubB:], plain[fmnaOffPubB:fmnaOffPubB+65])
+	copy(page[hawkOffUUID:hawkOffUUID+16], plain[fmnaOffUUID:fmnaOffUUID+16])
+	copy(page[hawkOffSerial:hawkOffSerial+16], plain[fmnaOffSerial:fmnaOffSerial+16])
+	copy(page[hawkOffToken:hawkOffToken+fmnaTokenLen], plain[fmnaOffToken:fmnaOffToken+fmnaTokenLen])
+	copy(page[hawkOffMeta:hawkOffMeta+8], plain[fmnaOffMeta:fmnaOffMeta+8])
+	sum := sha256.Sum256(page[:hawkSHACovers])
+	copy(page[hawkOffSHA:], sum[:])
+
+	if err := os.WriteFile(outPath, page, 0o644); err != nil {
+		return fmt.Errorf("write HAWK image: %w", err)
+	}
+
+	serial := strings.TrimRight(string(plain[fmnaOffSerial:fmnaOffSerial+16]), "\x00")
+	fmt.Printf("Find My (FMNA) HAWK image -> %s\n", outPath)
+	fmt.Printf("  source record ......... : external blob @ 0x%06X (MAC via %s)\n", fmnaAreaBase, macSrc)
+	fmt.Printf("  serial number ......... : %q\n", serial)
+	fmt.Printf("  SHA-256 over 0x4AE .... : %s\n", strings.ToUpper(hex.EncodeToString(sum[:8]))+"…")
+	fmt.Printf("  page size ............. : 0x%X bytes (internal flash 0x%05X, one 8 KB sector)\n",
+		len(page), fmnaHawkBase)
+	fmt.Printf("  upload ................ : bledebug 'fmna-blob-upload-int' + Y-Modem,\n")
+	fmt.Printf("                          or JLink 'loadbin %s 0x54000' while unlocked\n", outPath)
+	return nil
+}
+
 // printFMNAFields decodes and prints the provisioning struct fields.
 func printFMNAFields(p []byte) {
 	serial := strings.TrimRight(string(p[fmnaOffSerial:fmnaOffSerial+16]), "\x00")
@@ -204,8 +299,11 @@ func fmnaDecrypt(ciphertext, key []byte) []byte {
 
 // resolveFMNAMac determines the BLE MAC for key derivation. Precedence:
 // explicit override, then the secrets-sector MAC (0x5AFE0, "…MOOF"), then the
-// "CMD_BLE_MAC" line in the boot log. Returns the 6 MAC bytes in printed order
-// (most-significant first); fmnaTryDecrypt handles the FCFG1 reversal.
+// "CMD_BLE_MAC" line in the boot log. The API's bikeDetails.macAddress (what
+// the app uses to find the bike) is a valid explicit override: on a factory
+// bike the registered MAC equals the physical chip's FCFG1 MAC the key
+// derives from. Returns the 6 MAC bytes in printed order (most-significant
+// first); fmnaTryDecrypt handles the FCFG1 reversal.
 func resolveFMNAMac(file *os.File, override string) (mac []byte, source string, err error) {
 	if override != "" {
 		mac = parseMAC(override)

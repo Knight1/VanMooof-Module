@@ -35,8 +35,9 @@ var (
 	showPerms       = flag.Bool("perms", false, "Show BLE keyed-record permissions and report OWNER_PERMS fallback state")
 	logIndex        = flag.String("log", "", "Show specific log blocks (FF-separated sessions) by index — accepts \"first\", \"last\", a number, a range \"N-M\", or a comma-separated list (e.g. \"0,1,2,last\")")
 	showFMNA        = flag.Bool("fmna", false, "Decode the Find My (FMNA) factory blob at 0x7C000 from a dump (-f)")
-	fmnaMAC         = flag.String("fmna-mac", "", "Override BLE MAC for FMNA key derivation (e.g. 24:9F:89:86:A9:1F)")
+	fmnaMAC         = flag.String("fmna-mac", "", "Override BLE MAC for FMNA key derivation, e.g. 24:9F:89:86:A9:1F (the API's bikeDetails macAddress works as-is)")
 	fmnaOut         = flag.String("fmna-out", "", "Write decrypted FMNA record + token to <prefix>.fmna.bin / <prefix>.fmna-token.bin")
+	fmnaHawk        = flag.String("fmna-hawk", "", "Rebuild the CC2642 internal HAWK page (0x54000) from the dump's FMNA record; writes <path> (0x2000 bytes)")
 )
 
 func main() {
@@ -60,6 +61,7 @@ func main() {
 		log.Printf("  %s -f dump.rom -perms             # Show BLE permissions / OWNER_PERMS state\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -fmna              # Decode the Find My (FMNA) factory blob\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -fmna -fmna-out bike  # …and write the decrypted record + token\n", os.Args[0])
+		log.Printf("  %s -f dump.rom -fmna-hawk hawk.bin # …and rebuild the on-chip HAWK page for rework upload\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -log last          # Show only the last log block (count printed)\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -log 0,1,2,last    # Show blocks 0,1,2 and the last\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -log 0-9           # Show blocks 0 through 9\n", os.Args[0])
@@ -266,7 +268,7 @@ func main() {
 		if *showBLESecrets || *showLogs || *changeUnlockKey != "" ||
 			*exportSounds || *exportWAV || *analyzeWAV ||
 			*verifyDump || *checkEntropy || *extractKeys || *showPerms ||
-			*logIndex != "" || *showFMNA {
+			*logIndex != "" || *showFMNA || *fmnaHawk != "" {
 			fmt.Println("File path required. Use -f FILE")
 			os.Exit(1)
 		}
@@ -318,6 +320,18 @@ func main() {
 		}
 		if err := vanmoof.DumpFMNA(file, *fmnaMAC, *fmnaOut); err != nil {
 			fmt.Printf("Error decoding FMNA blob: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	if *fmnaHawk != "" {
+		if file == nil {
+			fmt.Println("File path required. Use -f FILE")
+			os.Exit(1)
+		}
+		if err := vanmoof.BuildFMNAHawk(file, *fmnaMAC, *fmnaHawk); err != nil {
+			fmt.Printf("Error rebuilding HAWK image: %v\n", err)
 			os.Exit(1)
 		}
 		return
