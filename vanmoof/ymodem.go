@@ -43,7 +43,7 @@ func ValidatePACK(filename string) error {
 	}
 
 	if stat.Size() > maxPackSize {
-		return fmt.Errorf("file too large (%d bytes), PACK files must be ≤2MB", stat.Size())
+		return fmt.Errorf("file too large (%d bytes), PACK files must be <=2MB", stat.Size())
 	}
 
 	// Read and validate PACK header

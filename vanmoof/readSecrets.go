@@ -1,4 +1,4 @@
-// readSecrets.go — decode the external-SPI-flash "secrets" sector.
+// readSecrets.go - decode the external-SPI-flash "secrets" sector.
 //
 // At external-flash offset 0x5A000 the VanMoof firmware keeps a 4 KB
 // sector laid out as 128 records of 32 bytes each:
@@ -10,8 +10,8 @@
 // no final XOR) implemented by CalcCRC32LE in crc.go. Known slots:
 //
 //	slot 0    BLE Authentication Key (16 B + 12 B pad, CRC protected)
-//	slot 124  M-ID/M-KEY part 1  ┐ raw 60 B span (124+125), NOT
-//	slot 125  M-ID/M-KEY part 2  ┘ wrapped in the record-CRC format
+//	slot 124  M-ID/M-KEY part 1  + raw 60 B span (124+125), NOT
+//	slot 125  M-ID/M-KEY part 2  + wrapped in the record-CRC format
 //	slot 126  Manufacturing Key       (16 B + 12 B pad, CRC protected)
 //
 // References: secrets.c (OEM), vanmoof/crc.c_, firmware functions
@@ -28,7 +28,7 @@ import (
 	"strings"
 )
 
-// External-SPI-flash secrets sector: 128 records × 32 B = 4 KB at 0x5A000.
+// External-SPI-flash secrets sector: 128 records x 32 B = 4 KB at 0x5A000.
 // Each record is 28 B payload + 4 B CRC-32/LE (OEM crc32_le, seed
 // 0xFFFFFFFF, no final XOR).
 const (
@@ -98,7 +98,7 @@ func ReadSecrets(file *os.File) {
 		}
 	}
 
-	// M-ID/M-KEY spans slots 124+125 as raw 60 B — no per-record CRC.
+	// M-ID/M-KEY spans slots 124+125 as raw 60 B - no per-record CRC.
 	rawSecrets := []RawSecret{
 		{"M-ID/M-KEY", 0x0005AF80, 60},
 	}

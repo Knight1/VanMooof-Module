@@ -131,14 +131,14 @@ func countLogLines(buf []byte) int {
 
 // populatedLogRange returns the byte range [start, end) of the
 // non-0xFF portion of buf (which is exactly the log region). The
-// circular buffer is contiguous on disk — the firmware writes head
+// circular buffer is contiguous on disk - the firmware writes head
 // forward through it, leaving the tail of unwritten bytes at 0xFF.
 // Returns (0, 0) if the buffer is entirely 0xFF.
 //
 // We trim leading and trailing 0xFF only, since intermediate 0xFF
 // bytes can occur naturally (e.g. in binary fields inside a log
 // line that hasn't been escaped). This is a simplification that
-// works as long as the head cursor hasn't wrapped — once it wraps,
+// works as long as the head cursor hasn't wrapped - once it wraps,
 // the populated region is actually the entire buffer and we'd need
 // the persisted (head, tail) pair from the cursor sector to know
 // where the oldest entry starts.
@@ -155,7 +155,7 @@ func populatedLogRange(buf []byte) (int, int) {
 }
 
 // logFFGapThreshold is the minimum run of consecutive 0xFF bytes
-// that the log writer leaves between log "blocks" — one block per
+// that the log writer leaves between log "blocks" - one block per
 // boot session / flush event. Shorter FF runs can occur naturally
 // inside a single log line (binary fields), so this lower bound
 // keeps a block from splitting on those. Tuned empirically against
@@ -164,7 +164,7 @@ const logFFGapThreshold = 4
 
 // findLogBlocks returns the [start, end) byte offsets of each
 // non-FF "log block" in the 128 KB circular log buffer. Blocks
-// are separated by runs of ≥ logFFGapThreshold consecutive 0xFF
+// are separated by runs of >= logFFGapThreshold consecutive 0xFF
 // bytes (inter-flush padding); inside a block the firmware writes
 // concatenated `text\n` log lines. Blocks that are entirely 0x00
 // padding are dropped (pre-initialised flash, not real log data).
@@ -226,10 +226,10 @@ func findLogBlocks(buf []byte) [][2]int {
 // "0,1,2,last" or "0-4,last" into concrete 0-based indices into a
 // slice of `count` log blocks. Supported tokens:
 //
-//	N        — block index N (negative is rejected)
-//	first    — alias for 0
-//	last     — count-1
-//	N-M      — inclusive range [N, M]; either side may be "first"
+//	N        - block index N (negative is rejected)
+//	first    - alias for 0
+//	last     - count-1
+//	N-M      - inclusive range [N, M]; either side may be "first"
 //	           or "last"
 //
 // Duplicates are kept in the order they appear; out-of-range
@@ -358,7 +358,7 @@ func countPopulatedBlocks(buf []byte) int {
 }
 
 // ReadLogsCount summarises the log region. Mirrors what the
-// firmware's `cmd_log_count` reports (the "block count" — number of
+// firmware's `cmd_log_count` reports (the "block count" - number of
 // populated 16-byte entries) and additionally counts the
 // \n-terminated text lines, which is closer to what a human means
 // by "how many logs are saved". Layout constants come from

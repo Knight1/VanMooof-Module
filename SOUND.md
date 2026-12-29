@@ -32,7 +32,7 @@ The 4-byte size field at offset 24-27 indicates WAV data length:
 - `6C 54 00 00` = 0x0000546C = 21,612 bytes
 - `0A 1F 04 00` = 0x00041F0A = 270,090 bytes
 
-To calculate: WAV_size_decimal → hex → reverse_bytes (little endian)
+To calculate: WAV_size_decimal -> hex -> reverse_bytes (little endian)
 
 The VM_SOUND format is a simple header prepended to standard WAV files, not a proprietary wrapper.
 

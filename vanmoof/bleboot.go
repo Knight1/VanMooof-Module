@@ -1,11 +1,11 @@
-// bleboot.go — host-side port of the BIM OAD slot scanner from
+// bleboot.go - host-side port of the BIM OAD slot scanner from
 // bleboot/src/oad.c (`bim_full_scan_and_launch`, `bim_slot_iterator`,
 // `oad_magic_match`).
 //
 // On reset BLEBoot probes the external SPI flash for an OAD image to
 // promote into the CC2642's internal flash. It walks 44 candidate
-// slots (0..43) at a 4 KB stride — i.e. offsets 0x00000, 0x01000,
-// 0x02000, ... 0x2B000 — sniffing the 8-byte "OAD NVM1" magic at the
+// slots (0..43) at a 4 KB stride - i.e. offsets 0x00000, 0x01000,
+// 0x02000, ... 0x2B000 - sniffing the 8-byte "OAD NVM1" magic at the
 // start of each slot. The famous "BLEBoot tries to boot from 0x2000"
 // is just slot 2 in that walk; the firmware accepts any of the 44.
 //
@@ -14,13 +14,13 @@
 // and checks four acceptance gates before considering the slot a
 // launch candidate:
 //
-//   hdr[12] == 0x03   (magic_a — BIM major)
-//   hdr[13] == 0x01   (magic_b — BIM minor)
-//   hdr[16] == 0xFE   (magic_c — full-scan view)
+//   hdr[12] == 0x03   (magic_a - BIM major)
+//   hdr[13] == 0x01   (magic_b - BIM minor)
+//   hdr[16] == 0xFE   (magic_c - full-scan view)
 //   hdr[17] != 0xFC   (status not "rejected")
 //
 // A slot that passes all four is CRC-verified against hdr[8] (the
-// stored CRC) over bytes [12, 12+image_size) — that CRC routine is
+// stored CRC) over bytes [12, 12+image_size) - that CRC routine is
 // `bim_crc32_buffer` and uses a non-standard seed/poly we have not
 // finished mapping, so this host-side validator stops at the byte-
 // pattern checks. The remaining metadata (image_size at +24,
@@ -50,7 +50,7 @@ const (
 	BLEBootHeaderSize int = 44
 
 	// Legacy alias retained for any caller that still references the
-	// "image lives at 0x2000" assumption — points at slot 2.
+	// "image lives at 0x2000" assumption - points at slot 2.
 	BLEBootImageOffset int64 = 0x2000
 )
 
@@ -65,19 +65,19 @@ var bleBootMagic = [8]byte{'O', 'A', 'D', ' ', 'N', 'V', 'M', '1'}
 type BLEBootImage struct {
 	Slot      int
 	Offset    int64
-	CRC32     uint32   // +0x08 — expected CRC32 over [12, 12+ImageSize)
-	MagicA    uint8    // +0x0C — must be 3
-	MagicB    uint8    // +0x0D — must be 1
-	MagicC    uint8    // +0x10 — must be 0xFE
-	Status    uint8    // +0x11 — 0xFE verified, 0xFF pristine, 0xFC rejected
-	Flags     uint8    // +0x12 — must be in {0, 1, 3, 7} for launch
-	ImageSize uint32   // +0x18 — total image length
-	Entry     uint32   // +0x1C — branch target
-	SoftVer   [4]byte  // +0x20 — firmware version, BCD-like
+	CRC32     uint32   // +0x08 - expected CRC32 over [12, 12+ImageSize)
+	MagicA    uint8    // +0x0C - must be 3
+	MagicB    uint8    // +0x0D - must be 1
+	MagicC    uint8    // +0x10 - must be 0xFE
+	Status    uint8    // +0x11 - 0xFE verified, 0xFF pristine, 0xFC rejected
+	Flags     uint8    // +0x12 - must be in {0, 1, 3, 7} for launch
+	ImageSize uint32   // +0x18 - total image length
+	Entry     uint32   // +0x1C - branch target
+	SoftVer   [4]byte  // +0x20 - firmware version, BCD-like
 }
 
-// SoftVerString renders SoftVer the way the OEM console does — e.g.
-// {0x00, 0x01, 0x04, 0x01} → "1.04.01" — by skipping the leading
+// SoftVerString renders SoftVer the way the OEM console does - e.g.
+// {0x00, 0x01, 0x04, 0x01} -> "1.04.01" - by skipping the leading
 // byte (always 0 in practice) and dotting the remaining three.
 func (h BLEBootImage) SoftVerString() string {
 	return fmt.Sprintf("%d.%02d.%02d", h.SoftVer[1], h.SoftVer[2], h.SoftVer[3])
@@ -85,7 +85,7 @@ func (h BLEBootImage) SoftVerString() string {
 
 // Acceptable reports whether the slot would pass the BIM's
 // byte-pattern gates in bim_full_scan_and_launch. A return of true
-// does NOT mean the CRC validates — that's a separate step the BIM
+// does NOT mean the CRC validates - that's a separate step the BIM
 // runs next, which this host-side tool does not yet reproduce.
 func (h BLEBootImage) Acceptable() bool {
 	return h.MagicA == 0x03 &&
@@ -97,7 +97,7 @@ func (h BLEBootImage) Acceptable() bool {
 // PromotionState describes the persistent state the BIM has
 // recorded about this slot via the +16 and +17 byte writes. The
 // firmware updates these markers on every boot when it processes
-// a slot — steps 4 (transient 0xFC to +16), 6 (0xFE to +17 on CRC
+// a slot - steps 4 (transient 0xFC to +16), 6 (0xFE to +17 on CRC
 // match) and 7 (0xFC to +17 on CRC mismatch) of
 // bim_full_scan_and_launch. They survive reboots and are how the
 // BIM avoids re-promoting an image it already validated, and how
@@ -105,21 +105,21 @@ func (h BLEBootImage) Acceptable() bool {
 //
 // Returned values:
 //
-//   "pristine — never validated by BIM"
-//   "in-progress — BIM started promotion but did not complete"
-//   "verified — CRC matched on a previous boot, BIM will boot it"
-//   "rejected — CRC failed on a previous boot, BIM permanently skips"
+//   "pristine - never validated by BIM"
+//   "in-progress - BIM started promotion but did not complete"
+//   "verified - CRC matched on a previous boot, BIM will boot it"
+//   "rejected - CRC failed on a previous boot, BIM permanently skips"
 //   "unexpected magic_c=0xXX status=0xYY" for anything else.
 func (h BLEBootImage) PromotionState() string {
 	switch {
 	case h.MagicC == 0xFE && h.Status == 0xFF:
-		return "pristine — never validated by BIM"
+		return "pristine - never validated by BIM"
 	case h.MagicC == 0xFC && h.Status == 0xFF:
-		return "in-progress — BIM started promotion but did not complete"
+		return "in-progress - BIM started promotion but did not complete"
 	case h.Status == 0xFE:
-		return "verified — CRC matched on a previous boot, BIM will boot it"
+		return "verified - CRC matched on a previous boot, BIM will boot it"
 	case h.Status == 0xFC:
-		return "rejected — CRC failed on a previous boot, BIM permanently skips"
+		return "rejected - CRC failed on a previous boot, BIM permanently skips"
 	}
 	return fmt.Sprintf("unexpected magic_c=0x%02X status=0x%02X", h.MagicC, h.Status)
 }
@@ -137,8 +137,8 @@ func (h BLEBootImage) LaunchableFlags() bool {
 
 // ScanBLEBootSlots reads every candidate slot the BIM walks and
 // returns the parsed short header for each slot whose first 8 bytes
-// match the "OAD NVM1" magic. Slots without the magic — the common
-// case on a normal dump where every slot is 0xFF — are skipped
+// match the "OAD NVM1" magic. Slots without the magic - the common
+// case on a normal dump where every slot is 0xFF - are skipped
 // silently. I/O errors are returned as-is.
 func ScanBLEBootSlots(file *os.File) ([]BLEBootImage, error) {
 	var out []BLEBootImage
@@ -189,7 +189,7 @@ func PrintBLEBootImage(file *os.File, fileSize int) {
 		return
 	}
 	if len(slots) == 0 {
-		fmt.Printf("BLEBoot OAD scan: no \"OAD NVM1\" magic in slots 0..%d (0x0000..0x%X) — BIM would not launch\n",
+		fmt.Printf("BLEBoot OAD scan: no \"OAD NVM1\" magic in slots 0..%d (0x0000..0x%X) - BIM would not launch\n",
 			BLEBootSlotCount-1, (BLEBootSlotCount-1)*int(BLEBootSlotStride))
 		return
 	}
@@ -200,19 +200,19 @@ func PrintBLEBootImage(file *os.File, fileSize int) {
 		fmt.Printf("  slot %2d @ 0x%05X: SoftVer %s  size=%d (0x%X)  entry=0x%08X  crc=0x%08X\n",
 			img.Slot, img.Offset, img.SoftVerString(),
 			img.ImageSize, img.ImageSize, img.Entry, img.CRC32)
-		fmt.Printf("    magic_a=0x%02X magic_b=0x%02X magic_c=0x%02X status=0x%02X flags=0x%02X  → %s\n",
+		fmt.Printf("    magic_a=0x%02X magic_b=0x%02X magic_c=0x%02X status=0x%02X flags=0x%02X  -> %s\n",
 			img.MagicA, img.MagicB, img.MagicC, img.Status, img.Flags, verdict)
 		fmt.Printf("    BIM state : %s\n", img.PromotionState())
 	}
 }
 
 // bleBootVerdict mirrors the gates in bim_full_scan_and_launch and
-// summarises what the BIM would do with this slot — short of the
+// summarises what the BIM would do with this slot - short of the
 // CRC step, which is deferred.
 func bleBootVerdict(img BLEBootImage, fileSize int) string {
 	switch {
 	case img.Status == 0xFC:
-		return "REJECTED (status=0xFC) — BIM skips"
+		return "REJECTED (status=0xFC) - BIM skips"
 	case img.MagicA != 0x03:
 		return fmt.Sprintf("invalid (magic_a=0x%02X, expected 0x03)", img.MagicA)
 	case img.MagicB != 0x01:
@@ -220,11 +220,11 @@ func bleBootVerdict(img BLEBootImage, fileSize int) string {
 	case img.MagicC != 0xFE:
 		return fmt.Sprintf("invalid (magic_c=0x%02X, expected 0xFE)", img.MagicC)
 	case img.ImageSize == 0, img.ImageSize == 0xFFFFFFFF:
-		return "header present but image_size is blank — likely never written"
+		return "header present but image_size is blank - likely never written"
 	case img.Offset+int64(img.ImageSize) > int64(fileSize):
 		return fmt.Sprintf("TRUNCATED (declared size 0x%X overruns dump)", img.ImageSize)
 	case !img.LaunchableFlags():
 		return fmt.Sprintf("byte gates pass, but flags=0x%02X not in {0,1,3,7} (quick-scan would skip)", img.Flags)
 	}
-	return "byte gates pass — BIM would CRC-verify and launch on match"
+	return "byte gates pass - BIM would CRC-verify and launch on match"
 }

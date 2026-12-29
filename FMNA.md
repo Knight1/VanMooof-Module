@@ -1,11 +1,11 @@
 # Find My (FMNA) factory blob
 
-The FMI builds of `bleware` (TI CC2642R1F — e.g. `bleware 2.4.01`) carry Apple's
+The FMI builds of `bleware` (TI CC2642R1F - e.g. `bleware 2.4.01`) carry Apple's
 **Find My Network Accessory** reference stack (the firmware strings name the
 upstream sources: `fmna_image_provisioning.c`, `fmna_nvm_platform.c`,
 `fmna_crypto.c`, plus VanMoof's `xs3_fmna_image_provisioning.c`). The
-accessory's Find My provisioning data — what the firmware calls the **"FMNA
-factory blob"** — lives in the external SPI flash at **0x7C000**.
+accessory's Find My provisioning data - what the firmware calls the **"FMNA
+factory blob"** - lives in the external SPI flash at **0x7C000**.
 
 Non-FMI builds (`bleware 1.4.01` and earlier) have no FMNA code and leave this
 region blank. Many S3/X3 bikes are wired for Find My but shipped without the FMI
@@ -14,10 +14,10 @@ firmware.
 ```
 0x005A000  BLE Secrets (60)
 0x005af80  M-ID/M-KEY (60)
-0x007B000  FMNA swap sector            ┐ 16 KB FMNA NV region
-0x007C000  FMNA factory blob (area A)  │ (0x7B000..0x7EFFF, erased as a unit
-0x007D000  (FMNA / legacy v1)          │  by the firmware's fmna-erase-external)
-0x007E000  (FMNA / legacy v1)          ┘
+0x007B000  FMNA swap sector            + 16 KB FMNA NV region
+0x007C000  FMNA factory blob (area A)  | (0x7B000..0x7EFFF, erased as a unit
+0x007D000  (FMNA / legacy v1)          |  by the firmware's fmna-erase-external)
+0x007E000  (FMNA / legacy v1)          +
 0x0280000  VM_SOUND ...
 ```
 
@@ -31,12 +31,12 @@ rewrite. The live record is:
 | --- | --- | --- |
 | `0x7C000` | `0x530` (1328) | **AES-128-CBC ciphertext** (IV = 0), 83 blocks |
 | `0x7C530` | `0x2B0` | `0xFF` erase padding |
-| `0x7C7E0` | `0x20` | **SHA-256** of the first `0x7E0` bytes (`ciphertext ‖ padding`) |
+| `0x7C7E0` | `0x20` | **SHA-256** of the first `0x7E0` bytes (`ciphertext || padding`) |
 
 The SHA-256 is verified before use; it covers the *ciphertext*, so it detects
 flash corruption independently of the key.
 
-## Encryption — device-bound
+## Encryption - device-bound
 
 The AES-128 key is derived from the CC2642's **factory BLE MAC** (read from
 `FCFG1 + 0x2E8` on the live chip):
@@ -45,10 +45,10 @@ The AES-128 key is derived from the CC2642's **factory BLE MAC** (read from
 key[i] = mac[i % 6] + i          (i = 0..15, byte-wise, mod 256)
 ```
 
-where `mac` is the six MAC bytes in **FCFG1 little-endian order** — the reverse
+where `mac` is the six MAC bytes in **FCFG1 little-endian order** - the reverse
 of the printed `AA:BB:CC:DD:EE:FF` address. Because the key is a function of the
 per-device MAC, a blob copied to another bike will not decrypt. (This is binding
-/ tamper-evidence, not strong secrecy — the MAC is semi-public: the API hands
+/ tamper-evidence, not strong secrecy - the MAC is semi-public: the API hands
 it to the signed-in owner via `bikeDetails.macAddress`.)
 
 There is also an **internal** master copy in the CC2642's own flash: the
@@ -67,12 +67,12 @@ leaves the accessory "not provisioned".
 | `+0x000` | 1 | format version (`0x02`) |
 | `+0x001` | 16 | accessory **serial number** (ASCII, NUL-padded) |
 | `+0x011` | 8 | metadata / flags |
-| `+0x019` | 65 | EC **P-256** public key (`0x04 ‖ X ‖ Y`) |
-| `+0x05A` | 65 | EC **P-256** public key (`0x04 ‖ X ‖ Y`) |
+| `+0x019` | 65 | EC **P-256** public key (`0x04 || X || Y`) |
+| `+0x05A` | 65 | EC **P-256** public key (`0x04 || X || Y`) |
 | `+0x09B` | 16 | **software-authentication UUID** |
 | `+0x0AB` | 1024 | **software-authentication token** (Apple, ASN.1/DER) |
 | `+0x4AB` | 32 | key material |
-| `+0x4CB` | 57 | EC **P-224** public key — Apple server key **Q_A** (`0x04 ‖ X ‖ Y`) |
+| `+0x4CB` | 57 | EC **P-224** public key - Apple server key **Q_A** (`0x04 || X || Y`) |
 | `+0x504` | 32 | key material |
 | `+0x524` | 12 | unused (`0xFF`) |
 
@@ -119,8 +119,8 @@ VanMooof-Module -f dump.rom -fmna -fmna-mac 24:9F:89:86:A9:1F
 
 # Also write the decrypted record and the raw 1024-byte token to disk
 VanMooof-Module -f dump.rom -fmna -fmna-out bike
-#   → bike.fmna.bin        (1328-byte decrypted record)
-#   → bike.fmna-token.bin  (1024-byte software-auth token)
+#   -> bike.fmna.bin        (1328-byte decrypted record)
+#   -> bike.fmna-token.bin  (1024-byte software-auth token)
 
 # Rebuild the on-chip HAWK page from the dump's record (needs the MAC of the
 # same bike; output is 0x2000 bytes)
@@ -128,7 +128,7 @@ VanMooof-Module -f dump.rom -fmna-hawk hawk_54000.bin
 ```
 
 The MAC is resolved in this order: `-fmna-mac`, then the secrets-sector MAC at
-`0x5AFE0` (the `…MOOF` record), then the `CMD_BLE_MAC` line in the boot log at
+`0x5AFE0` (the `...MOOF` record), then the `CMD_BLE_MAC` line in the boot log at
 `0x3FDD000`. Decryption is self-validating: the tool accepts the result only when
 the decrypted format-version byte is `0x02`, and it tries both MAC byte orders.
 
@@ -254,9 +254,9 @@ vector table at `0x90`):
 | Function | Role |
 | --- | --- |
 | `0x24954` | load record: read `0x530` @area + `0x20` @area+`0x7E0`, SHA-256 verify, AES-CBC decrypt, check version == 2 |
-| `0x25410` | AES-CBC decrypt in place (83 × 16 B, IV = 0) |
+| `0x25410` | AES-CBC decrypt in place (83 x 16 B, IV = 0) |
 | `0x2a5c8` | derive AES key from FCFG1 MAC (`key[i] = mac[i%6] + i`) |
-| `0x1bc14` | SHA-256 over `ciphertext ‖ 0xFF` up to `0x7E0` |
+| `0x1bc14` | SHA-256 over `ciphertext || 0xFF` up to `0x7E0` |
 | `0x21640` | decrypting external-flash read primitive |
 | `0x14f98` | NVM init: pick active area (0x7C000 / 0x7B000 swap), call loader |
 | `0x2a014` | `fmna-erase-external`: erase 0x7B000/0x7C000/0x7D000/0x7E000 |

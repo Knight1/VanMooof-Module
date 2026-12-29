@@ -1,4 +1,4 @@
-// crc.go — CRC-32 routines used across the VanMoof firmware ecosystem.
+// crc.go - CRC-32 routines used across the VanMoof firmware ecosystem.
 //
 // Two distinct CRC-32 variants coexist in the OEM stack and both are
 // implemented here:
@@ -35,7 +35,7 @@ const (
 	// initCRC is the standard CRC-32 seed shared by both variants.
 	initCRC uint32 = 0xffffffff
 
-	// headSize is the on-disk size of wareHeader: 4 × uint32 (magic,
+	// headSize is the on-disk size of wareHeader: 4 x uint32 (magic,
 	// version, crc, length) followed by 12-byte date and 12-byte time
 	// strings.
 	headSize = 4*4 + 12 + 12
@@ -106,7 +106,7 @@ func init() {
 //	crc = table[(crc ^ byte) & 0xFF] ^ (crc >> 8)
 //
 // The caller supplies the seed (use 0xFFFFFFFF for the secrets-record
-// format) and no final XOR is applied — the returned value is the raw
+// format) and no final XOR is applied - the returned value is the raw
 // register state, matching what the firmware stores at byte offset
 // 0x1C of each 32-byte record.
 func CalcCRC32LE(seed uint32, data []byte) uint32 {

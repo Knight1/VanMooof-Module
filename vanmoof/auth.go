@@ -1,4 +1,4 @@
-// auth.go — port of bleware/auth.c session-key derivation and the
+// auth.go - port of bleware/auth.c session-key derivation and the
 // supporting keyed-record API from bleware/secrets.c.
 //
 // The BLE firmware's `auth_derive_session_key` (@ 0x00018B1C) resolves
@@ -8,26 +8,26 @@
 //     a CRC-valid record whose payload+16 word equals client_key_id
 //     (see SecretsFindByKey / secrets_find_by_key @ 0x00022BAA).
 //  2. On a hit, return the matching record verbatim.
-//  3. On a miss, *if* the device is unprovisioned — no CRC-valid
+//  3. On a miss, *if* the device is unprovisioned - no CRC-valid
 //     manufacturing key at slot 0x7E and zero CRC-valid records in
-//     [0, 0x7B] — synthesise and return a default OWNER_PERMS
+//     [0, 0x7B] - synthesise and return a default OWNER_PERMS
 //     record. Otherwise fail.
 //
 // This file ports both paths so a host tool can replay the exact
 // session-key resolution against an SPI-flash dump.
 //
 // Record layout used by the keyed-record API (32 bytes, from
-// secrets.c — supersedes the looser layout description in auth.c):
+// secrets.c - supersedes the looser layout description in auth.c):
 //
 //   +0x00  16 B  application payload  (e.g. "_____OWNER_PERMS")
 //   +0x10   4 B  key            (uint32 LE, matched by find_by_key)
 //   +0x14   4 B  application-defined (OWNER_PERMS stores 0xFFFFFFFF
-//                here — auth.c calls it a permission mask)
+//                here - auth.c calls it a permission mask)
 //   +0x18   4 B  tag            (uint32 LE, "UKEY" / "M-ID" / ...)
 //   +0x1C   4 B  CRC-32/LE of bytes 0..0x1B
 //
 // CRC variant: OEM `crc32_le` (reflected, seed 0xFFFFFFFF, no final
-// XOR) — see CalcCRC32LE in crc.go.
+// XOR) - see CalcCRC32LE in crc.go.
 
 package vanmoof
 
@@ -134,7 +134,7 @@ const (
 	secretsKeysRegionLast = 0x7B
 
 	// secretsMidRecordSlot is the M-ID directory slot (124). Holds a
-	// CRC-record tagged "M-ID" — see secrets_ensure_mid_record.
+	// CRC-record tagged "M-ID" - see secrets_ensure_mid_record.
 	secretsMidRecordSlot = 0x7C
 
 	// secretsMfgKeySlot is the slot the firmware probes with
@@ -163,7 +163,7 @@ const (
 	secretsTagMID uint32 = 0x44492D4D
 )
 
-// OwnerPerms record constants — exact bytes the firmware emits in
+// OwnerPerms record constants - exact bytes the firmware emits in
 // the synthesised default record (auth_derive_session_key fallback).
 const (
 	// ownerPermsPayload is the 16-byte application payload at +0x00.
@@ -174,7 +174,7 @@ const (
 
 	// ownerPermsKey is the lookup key written at payload+16. Because
 	// it is zero, the synthesised record is the one returned for
-	// `auth_derive_session_key(0)` on an unprovisioned device — and
+	// `auth_derive_session_key(0)` on an unprovisioned device - and
 	// in practice for any client_key_id on such a device, since the
 	// fallback fires whenever find_by_key misses.
 	ownerPermsKey uint32 = 0x00000000
@@ -196,7 +196,7 @@ const (
 // the dump shows the device has already been provisioned (mfg key
 // present or at least one CRC-valid record in the keys region), so
 // the firmware would not fall back to the default OWNER_PERMS key.
-var ErrProvisioned = errors.New("device is provisioned — firmware would not synthesise default OWNER_PERMS")
+var ErrProvisioned = errors.New("device is provisioned - firmware would not synthesise default OWNER_PERMS")
 
 // BuildOwnerPermsRecord returns the 32-byte default OWNER_PERMS
 // session-key record exactly as the firmware materialises it inside
@@ -227,7 +227,7 @@ func BuildOwnerPermsRecord() []byte {
 // verifies the trailing CRC against the 28-byte payload, and on a
 // match returns a copy of the full 32-byte record. Returns nil and
 // no error when the slot is out of range or the CRC does not match
-// (which is how the firmware signals "no valid record" — a missing
+// (which is how the firmware signals "no valid record" - a missing
 // record is not an exceptional condition). I/O errors are returned
 // as-is.
 func SecretsRecordRead(file *os.File, slot int) ([]byte, error) {
@@ -370,10 +370,10 @@ func SecretsFindByKey(file *os.File, key uint32) (int, []byte, error) {
 // Then we probe the manufacturing-key slot (0x7E) and the
 // IsUnprovisioned gate. If the dump is unprovisioned, the
 // synthesised default OWNER_PERMS record is materialised and
-// printed — that's the key the firmware will hand to any BLE client
+// printed - that's the key the firmware will hand to any BLE client
 // whose key id does not match an on-flash record.
 func PrintPerms(file *os.File) error {
-	fmt.Printf("Secrets sector @ 0x%X — user-keyed records (slots [0x%02X, 0x%02X]):\n\n",
+	fmt.Printf("Secrets sector @ 0x%X - user-keyed records (slots [0x%02X, 0x%02X]):\n\n",
 		secretsSectorBase, secretsKeysRegionFirst, secretsKeysRegionLast)
 
 	found := 0
@@ -407,11 +407,11 @@ func PrintPerms(file *os.File) error {
 		return err
 	}
 	if !unprov {
-		fmt.Println("Device state: PROVISIONED — firmware will NOT synthesise the default OWNER_PERMS record.")
+		fmt.Println("Device state: PROVISIONED - firmware will NOT synthesise the default OWNER_PERMS record.")
 		return nil
 	}
 
-	fmt.Println("Device state: UNPROVISIONED — firmware will synthesise the default OWNER_PERMS record:")
+	fmt.Println("Device state: UNPROVISIONED - firmware will synthesise the default OWNER_PERMS record:")
 	printRecord(-1, BuildOwnerPermsRecord())
 	return nil
 }
@@ -477,12 +477,12 @@ func printablePrefix(buf []byte) string {
 // and a client-supplied 32-bit key id, it reproduces the firmware's
 // resolution logic:
 //
-//  1. SecretsFindByKey(file, clientKeyID) — return the matching
+//  1. SecretsFindByKey(file, clientKeyID) - return the matching
 //     CRC-valid record verbatim if one exists in slots [0, 0x7B].
 //  2. Otherwise, *only* if the dump is unprovisioned
 //     (IsUnprovisioned == true), synthesise the default OWNER_PERMS
 //     record via BuildOwnerPermsRecord and return that.
-//  3. Otherwise return ErrProvisioned — the firmware would return
+//  3. Otherwise return ErrProvisioned - the firmware would return
 //     NULL and refuse the session.
 //
 // The returned slice is always exactly secretsRecordBytes (32) on

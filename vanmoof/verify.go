@@ -38,7 +38,7 @@ func VerifyDump(moduleFileName string, showExtra bool) error {
 	// Define known regions
 	var knownRegions []MemoryRegion
 
-	// Secrets sector (0x5A000, 4 KB) — 128 × 32-byte CRC-protected
+	// Secrets sector (0x5A000, 4 KB) - 128 x 32-byte CRC-protected
 	// records. Layout derived from bleware/src/secrets.c and auth.c.
 	// We label one region per slot group so every byte of the sector
 	// is accounted for in the -verify output.
@@ -93,12 +93,12 @@ func VerifyDump(moduleFileName string, showExtra bool) error {
 		},
 	)
 
-	// Find My (FMNA) provisioning store — a 16 KB NV region at
+	// Find My (FMNA) provisioning store - a 16 KB NV region at
 	// 0x7B000..0x7F000 in the FMI builds (the four sectors the firmware's
 	// fmna-erase-external wipes as a unit). The live v2 record sits in the
 	// 0x7C000 main sector; 0x7B000 is the compaction swap and
 	// 0x7D000..0x7F000 the legacy v1 spill. Only accounted when a
-	// SHA-256-valid blob is present — most bikes ship without Find My
+	// SHA-256-valid blob is present - most bikes ship without Find My
 	// provisioning, leaving the region erased. See FMNA.md.
 	if FMNAProvisioned(data) {
 		knownRegions = append(knownRegions,
@@ -108,8 +108,8 @@ func VerifyDump(moduleFileName string, showExtra bool) error {
 		)
 	}
 
-	// BLEBoot OAD staging area — the BIM walks 44 candidate slots at
-	// a 4 KB stride (see bleboot/src/oad.c — bim_full_scan_and_launch),
+	// BLEBoot OAD staging area - the BIM walks 44 candidate slots at
+	// a 4 KB stride (see bleboot/src/oad.c - bim_full_scan_and_launch),
 	// so the full range 0x0000..0x2C000 is reserved for OAD images
 	// regardless of which slots happen to be populated. Always mark
 	// the staging area as known so it doesn't bleed into the
@@ -156,7 +156,7 @@ func VerifyDump(moduleFileName string, showExtra bool) error {
 		})
 	}
 
-	// Log region — per bleware/src/log_gatt.c:
+	// Log region - per bleware/src/log_gatt.c:
 	//   0x03FDC000 - 0x03FDD000   4 KB cursor persistence sector
 	//   0x03FDD000 - 0x03FFD000  128 KB circular log buffer
 	// The 12 KB at 0x03FFD000-0x04000000 is NOT part of the log
@@ -330,7 +330,7 @@ func isSignificantRegion(data []byte, offset, size int) bool {
 		}
 	}
 
-	// Filter out regions that are essentially all 0x00 — those are
+	// Filter out regions that are essentially all 0x00 - those are
 	// uninitialised flash and tell us nothing about the on-disk
 	// layout. The threshold is intentionally tight (99.9%) so that
 	// any actual structure embedded in a mostly-zero region still

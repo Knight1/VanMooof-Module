@@ -1,11 +1,11 @@
-// fmna.go — decode the Find My Network Accessory (FMNA) "factory blob".
+// fmna.go - decode the Find My Network Accessory (FMNA) "factory blob".
 //
 // The FMI builds of bleware (TI CC2642R1F, e.g. 2.4.01) carry Apple's Find My
 // Network Accessory reference stack ("fmna-r5"). The accessory provisioning
 // data is kept in the external SPI flash as a two-area, wear-levelled NV store:
 //
 //	0x7B000  swap sector (4 KB)
-//	0x7C000  main sector (area A) — holds the live record
+//	0x7C000  main sector (area A) - holds the live record
 //
 // The on-flash record at 0x7C000 is:
 //
@@ -122,7 +122,7 @@ func DumpFMNA(file *os.File, macOverride, outPrefix string) error {
 	fmt.Printf("Find My (FMNA) factory blob @ 0x%06X\n", fmnaAreaBase)
 
 	if allByte(ciphertext, 0xFF) || allByte(ciphertext, 0x00) {
-		fmt.Printf("  ⚠ area is blank (%s) — this bike was never Find-My-provisioned\n",
+		fmt.Printf("  area is blank (%s) - this bike was never Find-My-provisioned\n",
 			map[bool]string{true: "0xFF", false: "0x00"}[allByte(ciphertext, 0xFF)])
 		return nil
 	}
@@ -131,9 +131,9 @@ func DumpFMNA(file *os.File, macOverride, outPrefix string) error {
 	calc := fmnaComputeHash(ciphertext)
 	if subtle.ConstantTimeCompare(calc[:], storedHash) == 1 {
 		fmt.Printf("  SHA-256 @ 0x%06X: OK (%s)\n", fmnaAreaBase+int64(fmnaHashRegion),
-			strings.ToUpper(hex.EncodeToString(calc[:8]))+"…")
+			strings.ToUpper(hex.EncodeToString(calc[:8]))+"...")
 	} else {
-		fmt.Printf("  SHA-256 @ 0x%06X: MISMATCH (stored %s… calc %s…)\n",
+		fmt.Printf("  SHA-256 @ 0x%06X: MISMATCH (stored %s... calc %s...)\n",
 			fmnaAreaBase+int64(fmnaHashRegion),
 			strings.ToUpper(hex.EncodeToString(storedHash[:min(8, len(storedHash))])),
 			strings.ToUpper(hex.EncodeToString(calc[:8])))
@@ -163,14 +163,14 @@ func DumpFMNA(file *os.File, macOverride, outPrefix string) error {
 		if err := os.WriteFile(blobPath, plain, 0o644); err != nil {
 			return fmt.Errorf("write decrypted record: %w", err)
 		}
-		fmt.Printf("  → decrypted record written to %s (%d bytes)\n", blobPath, len(plain))
+		fmt.Printf("  -> decrypted record written to %s (%d bytes)\n", blobPath, len(plain))
 
 		tokPath := outPrefix + ".fmna-token.bin"
 		token := plain[fmnaOffToken : fmnaOffToken+fmnaTokenLen]
 		if err := os.WriteFile(tokPath, token, 0o644); err != nil {
 			return fmt.Errorf("write token: %w", err)
 		}
-		fmt.Printf("  → software-auth token written to %s (%d bytes)\n", tokPath, len(token))
+		fmt.Printf("  -> software-auth token written to %s (%d bytes)\n", tokPath, len(token))
 	}
 	return nil
 }
@@ -235,7 +235,7 @@ func BuildFMNAHawk(file *os.File, macOverride, outPath string) error {
 	fmt.Printf("Find My (FMNA) HAWK image -> %s\n", outPath)
 	fmt.Printf("  source record ......... : external blob @ 0x%06X (MAC via %s)\n", fmnaAreaBase, macSrc)
 	fmt.Printf("  serial number ......... : %q\n", serial)
-	fmt.Printf("  SHA-256 over 0x4AE .... : %s\n", strings.ToUpper(hex.EncodeToString(sum[:8]))+"…")
+	fmt.Printf("  SHA-256 over 0x4AE .... : %s\n", strings.ToUpper(hex.EncodeToString(sum[:8]))+"...")
 	fmt.Printf("  page size ............. : 0x%X bytes (internal flash 0x%05X, one 8 KB sector)\n",
 		len(page), fmnaHawkBase)
 	fmt.Printf("  upload ................ : bledebug 'fmna-blob-upload-int' + Y-Modem,\n")
@@ -252,7 +252,7 @@ func printFMNAFields(p []byte) {
 	fmt.Printf("  format version ........ : %d\n", p[fmnaOffVersion])
 	fmt.Printf("  serial number ......... : %q\n", serial)
 	fmt.Printf("  software-auth UUID .... : %s\n", formatUUID(uuid))
-	fmt.Printf("  software-auth token ... : %d bytes, %s (head %s…)\n",
+	fmt.Printf("  software-auth token ... : %d bytes, %s (head %s...)\n",
 		len(token), asn1Note(token), hex.EncodeToString(token[:12]))
 	fmt.Printf("  metadata (+0x011, 8B) . : %s\n", hex.EncodeToString(p[fmnaOffMeta:fmnaOffMeta+8]))
 	fmt.Printf("  EC P-256 key #1 (+0x019): %s%s\n", ecPrefix(p[fmnaOffPubA]), hex.EncodeToString(p[fmnaOffPubA:fmnaOffPubA+65]))
@@ -298,7 +298,7 @@ func fmnaDecrypt(ciphertext, key []byte) []byte {
 }
 
 // resolveFMNAMac determines the BLE MAC for key derivation. Precedence:
-// explicit override, then the secrets-sector MAC (0x5AFE0, "…MOOF"), then the
+// explicit override, then the secrets-sector MAC (0x5AFE0, "...MOOF"), then the
 // "CMD_BLE_MAC" line in the boot log. The API's bikeDetails.macAddress (what
 // the app uses to find the bike) is a valid explicit override: on a factory
 // bike the registered MAC equals the physical chip's FCFG1 MAC the key
@@ -343,7 +343,7 @@ func scanLogForMAC(file *os.File) []byte {
 	return nil
 }
 
-// parseMAC accepts "AA:BB:CC:DD:EE:FF", "AA-BB-…", or 12 bare hex chars and
+// parseMAC accepts "AA:BB:CC:DD:EE:FF", "AA-BB-...", or 12 bare hex chars and
 // returns 6 bytes in printed order, or nil on error.
 func parseMAC(s string) []byte {
 	s = strings.NewReplacer(":", "", "-", "", " ", "").Replace(strings.TrimSpace(s))

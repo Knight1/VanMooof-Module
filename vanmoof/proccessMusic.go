@@ -20,7 +20,7 @@ var vmSoundEndAlt = []byte{0x00, 0x00, 0x00, 0x00, 0x00}                  // Alt
 // The 123 slots span 0x200000..0x3F80000 (63 MiB). Earlier matches
 // of the "VM_SOUND" byte sequence are firmware-code references
 // (mainware/bleware string pool), not audio files, and must be
-// ignored — otherwise -verify reports phantom VM_SOUND hits inside
+// ignored - otherwise -verify reports phantom VM_SOUND hits inside
 // the PACK firmware region.
 const (
 	vmSoundFirstOffset = 0x00200000
@@ -53,7 +53,7 @@ func FindVMSounds(data []byte) []VMSound {
 		startOffset := offset + index
 
 		// Real audio files sit at sector-aligned offsets. Anything
-		// else is a firmware-string false positive — skip past it.
+		// else is a firmware-string false positive - skip past it.
 		if startOffset%vmSoundAlignment != 0 {
 			offset = startOffset + len(vmSoundMagic)
 			continue
@@ -130,7 +130,7 @@ func ExportVMSounds(moduleFileName string) error {
 
 type VMSound struct {
 	// Slot is the firmware-level index passed to audio_play / used
-	// by audio_upload <index> — derived from (Offset - 0x200000) /
+	// by audio_upload <index> - derived from (Offset - 0x200000) /
 	// 0x80000. Range [0, 0x7A] inclusive.
 	Slot   int
 	Offset int
