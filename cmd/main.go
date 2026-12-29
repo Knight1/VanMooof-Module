@@ -33,7 +33,7 @@ var (
 	sudoFlag        = flag.Bool("sudo", false, "Enable SPI hardware access (required for dump and flash-info)")
 	extractKeys     = flag.Bool("extract-keys", false, "Extract keys and generate SHA512 checksum from existing dump file")
 	showPerms       = flag.Bool("perms", false, "Show BLE keyed-record permissions and report OWNER_PERMS fallback state")
-	logIndex        = flag.String("log", "", "Show specific log blocks (FF-separated sessions) by index — accepts \"first\", \"last\", a number, a range \"N-M\", or a comma-separated list (e.g. \"0,1,2,last\")")
+	logIndex        = flag.String("log", "", "Show specific log blocks (FF-separated sessions) by index - accepts \"first\", \"last\", a number, a range \"N-M\", or a comma-separated list (e.g. \"0,1,2,last\")")
 	showFMNA        = flag.Bool("fmna", false, "Decode the Find My (FMNA) factory blob at 0x7C000 from a dump (-f)")
 	fmnaMAC         = flag.String("fmna-mac", "", "Override BLE MAC for FMNA key derivation, e.g. 24:9F:89:86:A9:1F (the API's bikeDetails macAddress works as-is)")
 	fmnaOut         = flag.String("fmna-out", "", "Write decrypted FMNA record + token to <prefix>.fmna.bin / <prefix>.fmna-token.bin")
@@ -60,8 +60,8 @@ func main() {
 		log.Printf("  %s -f dump.rom -extract-keys      # Extract keys and SHA512\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -perms             # Show BLE permissions / OWNER_PERMS state\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -fmna              # Decode the Find My (FMNA) factory blob\n", os.Args[0])
-		log.Printf("  %s -f dump.rom -fmna -fmna-out bike  # …and write the decrypted record + token\n", os.Args[0])
-		log.Printf("  %s -f dump.rom -fmna-hawk hawk.bin # …and rebuild the on-chip HAWK page for rework upload\n", os.Args[0])
+		log.Printf("  %s -f dump.rom -fmna -fmna-out bike  # ...and write the decrypted record + token\n", os.Args[0])
+		log.Printf("  %s -f dump.rom -fmna-hawk hawk.bin # ...and rebuild the on-chip HAWK page for rework upload\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -log last          # Show only the last log block (count printed)\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -log 0,1,2,last    # Show blocks 0,1,2 and the last\n", os.Args[0])
 		log.Printf("  %s -f dump.rom -log 0-9           # Show blocks 0 through 9\n", os.Args[0])
@@ -209,7 +209,7 @@ func main() {
 			fmt.Printf("Key validation failed: %v\n", err)
 			os.Exit(1)
 		}
-		fmt.Println("✅ Key validation passed")
+		fmt.Println("Key validation passed")
 		return
 	}
 

@@ -205,7 +205,7 @@ you cannot really login..
 
 We are looking for
 ```console 
-50 41 43 4B BC 16 09 00 40 01 00 00 4F 41 44 20 (PACK¼	�@��OAD)
+50 41 43 4B BC 16 09 00 40 01 00 00 4F 41 44 20 (PACK....@...OAD )
 ```
 
 The OAD PACK is like, strings were in 108A5C
@@ -220,7 +220,7 @@ batteryware.bin
 0x005A000 BLE Secrets (60)
 0x005af80 M-ID/M-KEY (60)
 0x007b000 FMNA swap sector (Find My)
-0x007c000 FMNA factory blob (Find My) — see FMNA.md
+0x007c000 FMNA factory blob (Find My) - see FMNA.md
 0x0280000 VM_SOUND
 0x0300000 VM_SOUND
 0x0380000 VM_SOUND
@@ -375,8 +375,8 @@ Press the power button 5 times to reset Find My (fmna). Does not unprovision it!
 fmna-unpair
 ```
 
-To decode the Find My (FMNA) factory blob from a flash dump — serial number,
-software-auth token, UUID and server keys — use `-f dump.rom -fmna`. See
+To decode the Find My (FMNA) factory blob from a flash dump - serial number,
+software-auth token, UUID and server keys - use `-f dump.rom -fmna`. See
 [FMNA.md](FMNA.md) for the on-flash layout, the device-bound AES key derivation,
 and the firmware cross-reference.
 
@@ -785,7 +785,7 @@ Pdtrq 0
 | --- | --- |
 | `error` | Motor chip error flags, `0x0000` when fine |
 | `I` | Motor current, 1 = 0.1 A |
-| `d_tmp` | Driver temperature, probably °C |
+| `d_tmp` | Driver temperature, probably degC |
 | `Ubat` | Battery voltage the motor chip sees, 416 = 41.6 V |
 | `fw` | Motorware version. Blank in `ver` when the module runs without the main battery |
 | `wlsp` | Front wheel speed from the hub hall sensor in 0.1 km/h, matches `SPEED` in the log line |
